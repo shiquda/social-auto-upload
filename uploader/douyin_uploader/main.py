@@ -4,6 +4,7 @@ from datetime import datetime
 import asyncio
 import inspect
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -377,11 +378,36 @@ class DouYinBaseUploader(BaseVideoUploader):
         publish_date_hour = publish_date.strftime("%Y-%m-%d %H:%M")
 
         await asyncio.sleep(1)
-        await page.locator('.semi-input[placeholder="日期和时间"]').click()
-        await page.keyboard.press("Control+KeyA")
-        await page.keyboard.type(str(publish_date_hour))
+        field = page.locator('input.semi-input[placeholder="日期和时间"]').first
+        await field.click()
+        # Fill replaces the whole value; the old Control+KeyA path appends on macOS
+        # (Cmd is the select-all modifier there), leaving the platform default time.
+        try:
+            await field.fill(publish_date_hour)
+        except Exception:
+            await page.keyboard.press("Meta+KeyA")
+            await page.keyboard.press("Backspace")
+            await page.keyboard.type(str(publish_date_hour))
         await page.keyboard.press("Enter")
         await asyncio.sleep(1)
+        actual = (await field.input_value()).strip()
+        if publish_date_hour not in actual:
+            douyin_logger.warning(_msg("⚠️", f"定时时间未写入（当前 {actual!r}），改用原生赋值"))
+            await field.evaluate(
+                """(el, v) => {
+                    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+                    setter.call(el, v);
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                    el.dispatchEvent(new Event('change', { bubbles: true }));
+                    el.dispatchEvent(new Event('blur', { bubbles: true }));
+                }""",
+                publish_date_hour,
+            )
+            await page.keyboard.press("Enter")
+            await asyncio.sleep(1)
+            actual = (await field.input_value()).strip()
+        if publish_date_hour not in actual:
+            raise RuntimeError(f"定时发布时间设置失败：期望 {publish_date_hour}，实际 {actual!r}")
 
     async def fill_title_and_description(self, page: Page, title: str, description: str, tags: list[str] | None = None):
         # 2026-06 抖音发布页 DOM：标题=input[placeholder*=填写作品标题]，描述=div.zone-container[contenteditable]
@@ -397,8 +423,13 @@ class DouYinBaseUploader(BaseVideoUploader):
         await page.keyboard.press("Delete")
 
         # 先填正文描述，再填 #话题（此前 description 参数未被写入，导致抖音只有标签没有正文）
+        # 正文自带的 #话题 会和 --tags 追加的话题重复、拼成乱码尾巴，这里先剔除，
+        # 话题统一由 tags 参数生成芯片。
         if description and description.strip():
-            await page.keyboard.type(description.strip())
+            body = re.sub(r'[#＃][^\s#＃]+', ' ', description).strip()
+            body = re.sub(r'[ \t]+\n', '\n', body)
+            body = re.sub(r'\n{3,}', '\n\n', body)
+            await page.keyboard.type(body)
 
         for tag in tags or []:
             await page.keyboard.type(" #" + tag)
@@ -1111,7 +1142,13 @@ class DouYinVideo(DouYinBaseUploader):
             return
 
         sms_prompt_logged = False
+        publish_attempts = 0
         while True:
+            publish_attempts += 1
+            if publish_attempts > 40:
+                # Without a cap this loop clicks 发布 forever when the platform rejects
+                # the form (e.g. an invalid scheduled time) and never reports failure.
+                raise RuntimeError("点击发布 40 次仍未跳转，停止重试")
             try:
                 # 移除会拦截发布按钮点击的新手引导/话题下拉浮层
                 await page.evaluate(

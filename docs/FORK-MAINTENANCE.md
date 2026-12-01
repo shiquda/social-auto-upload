@@ -67,6 +67,7 @@ cd /Users/jim/repo/social-auto-upload
 # 2. CLI 入口
 sau --help
 sau douyin --help
+# 期望：平台列表里同时有 douyin 与 wechat
 
 # 3. 真实会话只读校验（不改 cookie）
 sau douyin check --account video_main                        # 期望输出 valid
@@ -77,12 +78,18 @@ sau douyin check --account video_main                        # 期望输出 vali
 ```bash
 cd /Users/jim/repo/social-auto-upload
 rm -f cookies/*login_probe*
-timeout 60 sau douyin login --account login_probe --headless
-# 期望：约 20 秒内在 cookies/ 下出现 douyin_login_probe_login_qrcode_*.png，
-#       日志出现「请扫码，小人正在耐心等待登录完成」；
-#       timeout 退出码 124 属正常，因为本步骤故意不扫码。
+sau douyin login --account login_probe --headless &
+login_pid=$!
+sleep 20
+ls cookies/douyin_login_probe_login_qrcode_*.png   # 20 秒内应已保存二维码
+kill "$login_pid"                                   # 本步骤不扫码，直接结束
+wait "$login_pid" 2>/dev/null
 rm -f cookies/*login_probe*
 ```
+
+判定标准：20 秒内出现 PNG，且日志有「请扫码，小人正在耐心等待登录完成」；缺任一项即为出码失败，先查登录链路再考虑合并。杀掉进程不会留下浏览器残留，正常退出时临时 PNG 也会自清理。
+
+`sau douyin check --account video_main` 依赖本机已存在的 `cookies/douyin_video_main.json`；没有这个账号时换成任一可用账号，只读校验不写 cookie。
 
 上传/发布路径只在改动涉及它们时才验：`sau douyin upload-video --prepare-only --headed`，在浏览器里核对预填结果后直接关闭，不点发布；登录 smoke 与预填都只用探测账号，不碰 `video_main` 的正式会话。
 

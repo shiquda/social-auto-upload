@@ -286,7 +286,7 @@ sau dayu upload-article --account <account_name> --title "如何阅读作品数�
 
 ## 📃详细文档
 
-安装、更新和平台参数见仓库内对应文档：[安装说明](./docs/install.md)、[更新说明](./docs/update.md)、[CLI 使用说明](./docs/CLI.md)。产品介绍与社区信息见 [social-auto-upload 文档站](https://sap-doc.nasdaddy.com/)。
+安装、更新和平台参数见仓库内对应文档：[安装说明](./docs/install.md)、[更新说明](./docs/update.md)、[CLI 使用说明](./docs/CLI.md)、[Fork 维护说明](./docs/FORK-MAINTENANCE.md)（本 fork 的远端、上游同步与回滚流程）。产品介绍与社区信息见 [social-auto-upload 文档站](https://sap-doc.nasdaddy.com/)。
 
 ## 🐾交流与支持
 

@@ -114,6 +114,14 @@ sau douyin check --account <account_name>
 sau douyin upload-video --account <account_name> --file videos/demo.mp4 --title "示例标题" --desc "示例简介" --tags 运动,训练 --prepare-only --headed
 sau douyin upload-note --account <account_name> --images videos/1.png videos/2.png --title "图文标题" --note "图文示例" --tags 图文,测试
 ```
+登录建议使用 `sau douyin login --account login_probe --headed`。程序等待登录组件就绪，
+必要时点击“扫码登录”，保存 PNG 并显示二维码。扫码后的等待上限为 10 分钟；
+短信或安全验证须本人在浏览器完成，程序不会代填或绕过。
+只有创作者用户信息 API 返回 `status_code=0` 才保存会话；URL 跳转或存在
+`sessionid` 不算成功。`check` 使用同一 API 校验，网络或接口错误也会返回未通过，
+不能据此断言账号已退出。二维码提取失败会报错，退出时清理临时二维码。
+无头模式可以出码，但平台是否接受扫码仍需本人验证；遇到“二维码异常”请改用有头模式。
+
 
 抖音视频工作流默认使用`--prepare-only --headed`：上传和预填完成后停止自动操作，
 保留可见浏览器供用户修改标题、简介、话题及封面并亲自点击发布。没有超时自动提交。
